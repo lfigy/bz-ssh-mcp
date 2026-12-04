@@ -9,7 +9,7 @@ English | [简体中文](./README_ZH.md)
 ## Core Features
 
 - **Zero Credential Exposure**: Server passwords and SSH private keys are encrypted locally using **Windows DPAPI** (`%LOCALAPPDATA%` / user-scoped protection). The AI only sees host aliases and an opaque `session_id`.
-- **Single-Use Session Tokens (`bzssh_...`)**: Every AI session must be authorized with a one-time, time-limited token generated in the desktop app and redeemed immediately via `open_session`.
+- **Single-Use Session Tokens (`bzssh_...`) & Session Isolation**: Every AI session must be authorized with a one-time, time-limited token generated in the desktop app and redeemed via `open_session`, returning an unguessable 128-bit `session_id`. Global session listing is disabled so separate AI clients/conversations cannot discover or hijack each other's active sessions.
 - **Three Risk Control Policy Modes**:
   - **Regular Approval (`常规审批（推荐）`)**: Read-only allowlisted commands auto-run; unsafe constructs (redirection `>`, command substitution `$()` / `` ` ``, inline interpreters) or unknown commands trigger a desktop approval popup where you can approve, edit, or reject.
   - **Strict Read-Only (`生产严格只读`)**: Only safe allowlisted read-only commands are permitted; everything else is blocked.
@@ -76,7 +76,7 @@ Go to **主机与密钥库 (Hosts & Vault)** -> **+ 新增主机 (Add Host)**, f
 | :--- | :--- | :--- |
 | `open_session` | `token` | Redeems a one-time `bzssh_...` token from the desktop app to open an audited SSH session. Never exposes host IP, username, or credentials. |
 | `execute_command` | `session_id`, `command`, `reason` | Evaluates and runs a single non-interactive shell command inside an authorized session under the active 3-tier policy. |
-| `list_active_sessions` | *(none)* | Lists currently active authorized SSH sessions (never exposes unauthorized configured hosts). |
+| `get_session_status` | `session_id` | Checks whether a specific `session_id` is still active and valid. Enforces session isolation so other AI clients cannot enumerate active sessions. |
 | `close_session` | `session_id` | Closes an active SSH session and archives its audit summary. |
 
 ---

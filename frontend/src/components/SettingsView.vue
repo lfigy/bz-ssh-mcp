@@ -148,7 +148,7 @@ onMounted(loadInfo);
         <ul class="tool-list">
           <li><code class="mono">open_session(token)</code> — 兑换从桌面端复制的一次性随机密钥，建立受审计的 SSH 会话。</li>
           <li><code class="mono">execute_command(session_id, command, reason)</code> — 经过三级风控与弹窗人工审批后执行单条命令。</li>
-          <li><code class="mono">list_active_sessions()</code> — 查看当前已授权在线的会话（绝不暴露未授权主机）。</li>
+          <li><code class="mono">get_session_status(session_id)</code> — 按会话 ID 检查当前会话是否仍然有效（严格会话隔离，防止其他 AI 获取正在使用的会话）。</li>
           <li><code class="mono">close_session(session_id)</code> — 主动断开会话并归档审计摘要。</li>
         </ul>
       </div>

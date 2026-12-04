@@ -495,11 +495,11 @@ func (a *App) GetMCPInfo() MCPInfo {
      [mcp_servers.BzSSHMCP]
      url = "%s"
    - 如果你当前无法直接修改自身配置，请告诉我你的 MCP 配置文件位置以及需要粘贴的完整内容。
-3. 添加完成后，请刷新/检查 MCP 工具列表，并确认能够看到以下 4 个工具：open_session、execute_command、list_active_sessions、close_session。`, url, url, url, url)
+3. 添加完成后，请刷新/检查 MCP 工具列表，并确认能够看到以下 4 个工具：open_session、execute_command、get_session_status、close_session。`, url, url, url, url)
 
 	connectUsagePrompt := `你已经接入了 BzSSHMCP MCP 服务，接下来请通过它协助我安全连接并操作远端服务器，严格遵守以下规则：
-1. 先调用 list_active_sessions 查看是否已有已授权的活跃会话。
-2. 如果当前没有活跃会话，请向我索取我在 BzSSHMCP 桌面端生成的【一次性会话密钥】（格式如 bzssh_...）；拿到密钥后立即调用 open_session(token) 建立连接（该密钥单次有效）。
+1. 为保证多 AI 会话隔离，服务不提供全局会话列表查询：如果本轮对话已有 session_id，可先调用 get_session_status(session_id) 检查该会话是否仍然有效。
+2. 如果当前对话没有 session_id 或原会话已失效，请向我索取我在 BzSSHMCP 桌面端生成的【一次性会话密钥】（格式如 bzssh_...）；拿到密钥后立即调用 open_session(token) 建立专属连接（该密钥单次有效，请记录返回的 session_id 供后续命令使用）。
 3. 每次调用 execute_command(session_id, command, reason) 时，必须用简洁清晰的中文填写 reason 说明执行目的（桌面端审批弹窗会直接展示给我确认）。
 4. 优先使用只读命令排查问题；如果某条命令被风控拦截或被我人工拒绝，严禁尝试通过脚本包装、编码等方式绕过策略，请直接向我说明原因并等待指示。
 5. 操作完成后，询问我是否需要调用 close_session 断开本次会话并归档审计记录。`

@@ -77,10 +77,11 @@ func New(deps Deps) *Server {
 
 	mcpSrv.AddTool(
 		mcp.NewTool(
-			"list_active_sessions",
-			mcp.WithDescription("List currently active authorized SSH sessions. Does not list un-authorized configured hosts."),
+			"get_session_status",
+			mcp.WithDescription("Check whether a specific SSH session_id is still active and valid. Enforces session isolation so other AI clients cannot discover or share active sessions."),
+			mcp.WithString("session_id", mcp.Required(), mcp.Description("Session ID previously returned by open_session in this conversation")),
 		),
-		s.handleListActiveSessions,
+		s.handleGetSessionStatus,
 	)
 
 	mcpSrv.AddTool(
@@ -208,7 +209,7 @@ func (s *Server) handleOpenSession(_ context.Context, req mcp.CallToolRequest) (
 		}
 	}
 
-	sessionID := "sess_" + strings.ReplaceAll(uuid.NewString(), "-", "")[:16]
+	sessionID := "sess_" + strings.ReplaceAll(uuid.NewString(), "-", "")
 	now := time.Now().UTC()
 	expiresAt := now.Add(redeemed.SessionTTL)
 
@@ -407,21 +408,45 @@ func (s *Server) handleExecuteCommand(ctx context.Context, req mcp.CallToolReque
 	}), nil
 }
 
-func (s *Server) handleListActiveSessions(_ context.Context, _ mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-	sessions := s.deps.SSH.ListActive()
-	out := make([]map[string]any, 0, len(sessions))
-	for _, sess := range sessions {
-		out = append(out, map[string]any{
-			"session_id":    sess.SessionID,
-			"host_alias":    sess.HostAlias,
-			"policy_name":   sess.PolicyName,
-			"created_at":    sess.CreatedAt.Format(time.RFC3339),
-			"expires_at":    sess.ExpiresAt.Format(time.RFC3339),
-			"command_count": sess.CommandCount,
-		})
+func (s *Server) handleGetSessionStatus(_ context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+	sessionID, err := req.RequireString("session_id")
+	if err != nil {
+		return mcp.NewToolResultError("missing required parameter: session_id"), nil
 	}
+	sessionID = strings.TrimSpace(sessionID)
+	if sessionID == "" {
+		return mcp.NewToolResultError("missing required parameter: session_id"), nil
+	}
+
+	sess, err := s.deps.SSH.Get(sessionID)
+	if err != nil {
+		status := "closed_or_not_found"
+		if errors.Is(err, sshclient.ErrSessionExpired) {
+			status = "expired"
+			now := time.Now().UTC()
+			_ = s.deps.Store.UpdateSessionStatus(sessionID, "expired", nil, &now)
+			if s.deps.OnSessionUpdated != nil {
+				s.deps.OnSessionUpdated(sessionID)
+			}
+		}
+		return jsonToolResult(map[string]any{
+			"valid":      false,
+			"status":     status,
+			"session_id": sessionID,
+		}), nil
+	}
+
 	return jsonToolResult(map[string]any{
-		"sessions": out,
+		"valid":           true,
+		"status":          "active",
+		"session_id":      sess.SessionID,
+		"host_alias":      sess.HostAlias,
+		"policy_name":     sess.PolicyName,
+		"strict_readonly": sess.StrictReadonly,
+		"auto_allow_all":  sess.AutoAllowAll,
+		"created_at":      sess.CreatedAt.Format(time.RFC3339),
+		"expires_at":      sess.ExpiresAt.Format(time.RFC3339),
+		"command_count":   sess.CommandCount,
 	}), nil
 }
 

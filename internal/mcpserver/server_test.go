@@ -109,16 +109,38 @@ func TestStreamableHTTPInitializeToolsListAndInvalidToken(t *testing.T) {
 	if status != http.StatusOK {
 		t.Fatalf("tools/list status=%d body=%s", status, body)
 	}
-	for _, toolName := range []string{"open_session", "execute_command", "list_active_sessions", "close_session"} {
+	for _, toolName := range []string{"open_session", "execute_command", "get_session_status", "close_session"} {
 		if !strings.Contains(body, toolName) {
 			t.Fatalf("tools/list missing %q in body: %s", toolName, body)
 		}
 	}
+	if strings.Contains(body, "list_active_sessions") {
+		t.Fatalf("tools/list should not expose list_active_sessions: %s", body)
+	}
 
-	// 4. Call open_session with invalid token -> clean tool error
+	// 4. Call get_session_status for an unknown session_id -> valid=false, closed_or_not_found
 	status, _, body = postMCP(t, endpoint, mcpSess, map[string]any{
 		"jsonrpc": "2.0",
 		"id":      3,
+		"method":  "tools/call",
+		"params": map[string]any{
+			"name": "get_session_status",
+			"arguments": map[string]any{
+				"session_id": "sess_unknown_000",
+			},
+		},
+	})
+	if status != http.StatusOK {
+		t.Fatalf("get_session_status status=%d body=%s", status, body)
+	}
+	if !strings.Contains(body, "closed_or_not_found") || (!strings.Contains(body, `"valid": false`) && !strings.Contains(body, `\"valid\": false`)) {
+		t.Fatalf("expected valid=false closed_or_not_found, got: %s", body)
+	}
+
+	// 5. Call open_session with invalid token -> clean tool error
+	status, _, body = postMCP(t, endpoint, mcpSess, map[string]any{
+		"jsonrpc": "2.0",
+		"id":      4,
 		"method":  "tools/call",
 		"params": map[string]any{
 			"name": "open_session",
