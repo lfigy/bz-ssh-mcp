@@ -223,3 +223,75 @@ func TestDefaultPathsAndAppConfig(t *testing.T) {
 		}
 	}
 }
+
+func TestReconcileOrphanedAndExpiredSessions(t *testing.T) {
+	store, err := Open(filepath.Join(t.TempDir(), "reconcile.db"))
+	if err != nil {
+		t.Fatalf("Open failed: %v", err)
+	}
+	defer store.Close()
+
+	now := time.Now().UTC()
+	fixtures := []Session{
+		{
+			ID:              "sess-live",
+			HostID:          "host-1",
+			HostAlias:       "srv-1",
+			TokenHash:       "h1",
+			PolicyProfileID: DefaultProfileApprovalID,
+			PolicyName:      "常规审批（推荐）",
+			Status:          "active",
+			CreatedAt:       now.Add(-10 * time.Minute),
+			ActivatedAt:     &now,
+			ExpiresAt:       now.Add(30 * time.Minute),
+		},
+		{
+			ID:              "sess-restarted",
+			HostID:          "host-1",
+			HostAlias:       "srv-1",
+			TokenHash:       "h2",
+			PolicyProfileID: DefaultProfileApprovalID,
+			PolicyName:      "常规审批（推荐）",
+			Status:          "active",
+			CreatedAt:       now.Add(-10 * time.Minute),
+			ActivatedAt:     &now,
+			ExpiresAt:       now.Add(30 * time.Minute),
+		},
+		{
+			ID:              "sess-expired",
+			HostID:          "host-1",
+			HostAlias:       "srv-1",
+			TokenHash:       "h3",
+			PolicyProfileID: DefaultProfileApprovalID,
+			PolicyName:      "常规审批（推荐）",
+			Status:          "active",
+			CreatedAt:       now.Add(-40 * time.Minute),
+			ActivatedAt:     &now,
+			ExpiresAt:       now.Add(-5 * time.Minute),
+		},
+	}
+	for _, s := range fixtures {
+		if err := store.CreateSession(s); err != nil {
+			t.Fatalf("CreateSession(%s) failed: %v", s.ID, err)
+		}
+	}
+
+	if err := store.ReconcileSessions([]string{"sess-live"}, now); err != nil {
+		t.Fatalf("ReconcileSessions failed: %v", err)
+	}
+
+	live, err := store.GetSession("sess-live")
+	if err != nil || live.Status != "active" || live.EndedAt != nil {
+		t.Fatalf("expected sess-live to stay active, got %+v err=%v", live, err)
+	}
+
+	restarted, err := store.GetSession("sess-restarted")
+	if err != nil || restarted.Status != "closed" || restarted.EndedAt == nil {
+		t.Fatalf("expected sess-restarted to become closed with EndedAt, got %+v err=%v", restarted, err)
+	}
+
+	expired, err := store.GetSession("sess-expired")
+	if err != nil || expired.Status != "expired" || expired.EndedAt == nil {
+		t.Fatalf("expected sess-expired to become expired with EndedAt, got %+v err=%v", expired, err)
+	}
+}

@@ -382,6 +382,7 @@ CREATE TABLE IF NOT EXISTS command_logs (
 
 CREATE INDEX IF NOT EXISTS idx_command_logs_session_seq ON command_logs(session_id, seq);
 CREATE INDEX IF NOT EXISTS idx_policy_rules_profile ON policy_rules(profile_id);
+CREATE INDEX IF NOT EXISTS idx_sessions_status ON sessions(status);
 `
 	if _, err := s.db.Exec(schema); err != nil {
 		return fmt.Errorf("migrate schema: %w", err)
@@ -853,6 +854,65 @@ func (s *Store) UpdateSessionStatus(id, status string, activatedAt, endedAt *tim
 		status, actStr, endStr, id,
 	)
 	return err
+}
+
+// ReconcileSessions marks persisted "active" sessions that are no longer live in memory as
+// "expired" (if past expires_at) or "closed" (otherwise).
+func (s *Store) ReconcileSessions(activeIDs []string, now time.Time) error {
+	if now.IsZero() {
+		now = time.Now().UTC()
+	}
+	now = now.UTC()
+
+	live := make(map[string]struct{}, len(activeIDs))
+	for _, id := range activeIDs {
+		if id != "" {
+			live[id] = struct{}{}
+		}
+	}
+
+	rows, err := s.db.Query(`SELECT id, expires_at FROM sessions WHERE status = 'active'`)
+	if err != nil {
+		return err
+	}
+
+	type staleRow struct {
+		id         string
+		expiresStr string
+	}
+	var stale []staleRow
+	for rows.Next() {
+		var r staleRow
+		if err := rows.Scan(&r.id, &r.expiresStr); err != nil {
+			_ = rows.Close()
+			return err
+		}
+		if _, ok := live[r.id]; !ok {
+			stale = append(stale, r)
+		}
+	}
+	if err := rows.Err(); err != nil {
+		_ = rows.Close()
+		return err
+	}
+	// Close rows before issuing UPDATEs because MaxOpenConns is 1.
+	_ = rows.Close()
+
+	for _, r := range stale {
+		newStatus := "closed"
+		endAt := now.Format(time.RFC3339Nano)
+		if exp, err := time.Parse(time.RFC3339Nano, r.expiresStr); err == nil && !exp.IsZero() && !now.Before(exp) {
+			newStatus = "expired"
+			endAt = exp.UTC().Format(time.RFC3339Nano)
+		}
+		if _, err := s.db.Exec(
+			`UPDATE sessions SET status = ?, ended_at = COALESCE(ended_at, ?) WHERE id = ?`,
+			newStatus, endAt, r.id,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // GetSession returns a session by ID.

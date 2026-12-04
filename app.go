@@ -108,6 +108,7 @@ func (a *App) startup(ctx context.Context) {
 	a.tickets = ticket.NewManager()
 	a.approvals = approval.NewQueue()
 	a.sshMgr = sshclient.NewManager()
+	_ = a.store.ReconcileSessions(nil, time.Now().UTC())
 
 	a.mcpSrv = mcpserver.New(mcpserver.Deps{
 		Store:         a.store,
@@ -162,12 +163,30 @@ func (a *App) shutdown(ctx context.Context) {
 	if a.sshMgr != nil {
 		a.sshMgr.CloseAll()
 	}
+	if a.store != nil {
+		_ = a.store.ReconcileSessions(nil, time.Now().UTC())
+	}
 	if a.mcpSrv != nil {
 		_ = a.mcpSrv.Shutdown(ctx)
 	}
 	if a.store != nil {
 		_ = a.store.Close()
 	}
+}
+
+func (a *App) syncSessionStatuses() {
+	if a.store == nil {
+		return
+	}
+	var activeIDs []string
+	if a.sshMgr != nil {
+		active := a.sshMgr.ListActive()
+		activeIDs = make([]string, 0, len(active))
+		for _, s := range active {
+			activeIDs = append(activeIDs, s.SessionID)
+		}
+	}
+	_ = a.store.ReconcileSessions(activeIDs, time.Now().UTC())
 }
 
 func (a *App) ensureReady() error {
@@ -305,7 +324,15 @@ func (a *App) ListActiveSessions() []sshclient.ActiveSession {
 	if a.sshMgr == nil {
 		return nil
 	}
-	return a.sshMgr.ListActive()
+	active := a.sshMgr.ListActive()
+	if a.store != nil {
+		activeIDs := make([]string, 0, len(active))
+		for _, s := range active {
+			activeIDs = append(activeIDs, s.SessionID)
+		}
+		_ = a.store.ReconcileSessions(activeIDs, time.Now().UTC())
+	}
+	return active
 }
 
 func (a *App) KillSession(sessionID string) error {
@@ -392,6 +419,7 @@ func (a *App) ListAuditSessions(limit int) ([]audit.Session, error) {
 	if err := a.ensureReady(); err != nil {
 		return nil, err
 	}
+	a.syncSessionStatuses()
 	return a.store.ListAuditSessions(limit)
 }
 
@@ -406,6 +434,7 @@ func (a *App) ExportSessionAudit(sessionID, format string) (string, error) {
 	if err := a.ensureReady(); err != nil {
 		return "", err
 	}
+	a.syncSessionStatuses()
 	return a.store.ExportSessionAudit(sessionID, format)
 }
 

@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, onUnmounted, ref } from 'vue';
 import {
   ExportSessionAudit,
   ListAuditSessions,
@@ -7,6 +7,7 @@ import {
   SaveExportToFile,
 } from '../../wailsjs/go/main/App';
 import { audit } from '../../wailsjs/go/models';
+import { EventsOff, EventsOn } from '../../wailsjs/runtime/runtime';
 
 const emit = defineEmits<{
   (e: 'notify', msg: string, kind?: 'ok' | 'err'): void;
@@ -108,7 +109,14 @@ function fmtDate(v: any) {
   return new Date(v).toLocaleString();
 }
 
-onMounted(loadSessions);
+onMounted(() => {
+  loadSessions();
+  EventsOn('session:updated', () => loadSessions());
+});
+
+onUnmounted(() => {
+  EventsOff('session:updated');
+});
 </script>
 
 <template>
