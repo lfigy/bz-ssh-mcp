@@ -1,0 +1,18 @@
+{
+  "$schema": "https://wails.io/schemas/config.v2.json",
+  "name": "BzSSHMCP",
+  "outputfilename": "BzSSHMCP",
+  "info": {
+    "productName": "BzSSHMCP",
+    "productVersion": "1.0.0",
+    "comments": "BzSSHMCP — AI SSH 安全堡垒机"
+  },
+  "frontend:install": "npm install",
+  "frontend:build": "npm run build",
+  "frontend:dev:watcher": "npm run dev",
+  "frontend:dev:serverUrl": "auto",
+  "author": {
+    "name": "fan",
+    "email": "1374603944@qq.com"
+  }
+}

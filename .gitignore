@@ -1,0 +1,28 @@
+# Packaging & build outputs
+/build/
+/dist/
+frontend/dist/
+
+# Dependencies
+node_modules/
+frontend/node_modules/
+
+# Runtime data & SQLite databases
+/data/
+**/data/
+*.db
+*.db-shm
+*.db-wal
+
+# Binaries & backups
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+
+# IDE & OS files
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
