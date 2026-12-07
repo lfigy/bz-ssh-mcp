@@ -104,3 +104,10 @@ wails dev
 # 编译 Windows 生产安装包（产物位于 build/bin/BzSSHMCP.exe）
 wails build
 ```
+
+---
+
+## 开源协议
+
+本项目基于 [MIT License](./LICENSE) 开源。
+

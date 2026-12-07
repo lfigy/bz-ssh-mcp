@@ -12,7 +12,7 @@
   "frontend:dev:watcher": "npm run dev",
   "frontend:dev:serverUrl": "auto",
   "author": {
-    "name": "fan",
+    "name": "lfigy",
     "email": "1374603944@qq.com"
   }
 }

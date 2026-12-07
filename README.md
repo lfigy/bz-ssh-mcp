@@ -104,3 +104,10 @@ wails dev
 # Build production Windows binary (outputs to build/bin/BzSSHMCP.exe)
 wails build
 ```
+
+---
+
+## License
+
+This project is licensed under the [MIT License](./LICENSE).
+
